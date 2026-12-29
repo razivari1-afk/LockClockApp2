@@ -1,5 +1,9 @@
 package com.example.lockclock.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.lockclock.time.ScreenTimeController
@@ -28,8 +33,18 @@ fun ClockScreen(
     isScreenOn: Boolean,
     controller: ScreenTimeController = remember { ScreenTimeController() }
 ) {
+    val context = LocalContext.current
     var showSeconds by remember { mutableStateOf(true) }
     var timeText by remember { mutableStateOf(controller.currentTimeText(true)) }
+    var canDrawOverlays by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Settings.canDrawOverlays(context)
+            } else {
+                true
+            }
+        )
+    }
 
     LaunchedEffect(isScreenOn, showSeconds) {
         while (isScreenOn) {
@@ -54,6 +69,21 @@ fun ClockScreen(
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = { showSeconds = !showSeconds }) {
             Text(if (showSeconds) "إخفاء الثواني" else "إظهار الثواني")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !canDrawOverlays) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    canDrawOverlays = Settings.canDrawOverlays(context)
+                }
+            ) {
+                Text("فتح إعداد العرض فوق التطبيقات")
+            }
         }
     }
 }
